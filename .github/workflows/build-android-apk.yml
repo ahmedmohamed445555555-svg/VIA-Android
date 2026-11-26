@@ -14,16 +14,22 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Locate Flutter project
+      - name: Unzip project and locate Flutter app
         id: locate
         run: |
-          PUBSPEC=$(find . -type f -name pubspec.yaml -path '*via_flutter_app*' -not -path '*/build/*' | head -n 1)
+          mkdir -p /tmp/proj
+          for z in *.zip; do
+            [ -f "$z" ] && unzip -q -o "$z" -d /tmp/proj
+          done
+          PUBSPEC=$(find /tmp/proj . -type f -name pubspec.yaml -not -path '*/build/*' -not -path '*/.git/*' | head -n 1)
           if [ -z "$PUBSPEC" ]; then
-            echo "pubspec.yaml not found under via_flutter_app"; find . -maxdepth 4 -type d | head -50; exit 1
+            echo "pubspec.yaml not found"; ls -R /tmp/proj | head -50; ls; exit 1
           fi
-          APP_DIR=$(dirname "$PUBSPEC")
-          echo "Flutter project: $APP_DIR"
-          echo "app_dir=$APP_DIR" >> "$GITHUB_OUTPUT"
+          SRC=$(dirname "$PUBSPEC")
+          mkdir -p "$RUNNER_TEMP/app"
+          cp -r "$SRC"/. "$RUNNER_TEMP/app"/
+          echo "Flutter project: $SRC"
+          echo "app_dir=$RUNNER_TEMP/app" >> "$GITHUB_OUTPUT"
 
       - name: Set up Java
         uses: actions/setup-java@v4
