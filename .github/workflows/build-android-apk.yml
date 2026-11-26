@@ -40,9 +40,11 @@ jobs:
         with:
           channel: stable
 
+            
       - name: Build APK
         working-directory: ${{ steps.locate.outputs.project_dir }}
         run: |
+          flutter clean
           flutter pub get
           flutter build apk --debug
 
