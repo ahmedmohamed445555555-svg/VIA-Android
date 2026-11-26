@@ -1,0 +1,53 @@
+name: Build VIA Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract VIA project
+        run: |
+          mkdir source
+          unzip -q VIA_Android_APK_Build_Project.zip -d source
+
+      - name: Find Flutter project
+        id: locate
+        run: |
+          PROJECT_DIR=$(find source -name pubspec.yaml -printf '%h\n' | head -n 1)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Flutter project not found"
+            exit 1
+          fi
+          echo "project_dir=$PROJECT_DIR" >> $GITHUB_OUTPUT
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Build APK
+        working-directory: ${{ steps.locate.outputs.project_dir }}
+        run: |
+          flutter pub get
+          flutter build apk --debug
+
+      - name: Upload VIA APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: VIA-Android-Preview-APK
+          path: ${{ steps.locate.outputs.project_dir }}/build/app/outputs/flutter-apk/app-debug.apk
