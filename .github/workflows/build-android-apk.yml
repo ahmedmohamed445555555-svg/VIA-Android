@@ -3,53 +3,56 @@ name: Build VIA Android APK
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
+      - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Extract VIA project
-        run: |
-          mkdir source
-          unzip -q VIA_Android_APK_Build_Project.zip -d source
-
-      - name: Find Flutter project
+      - name: Locate Flutter project
         id: locate
         run: |
-          PROJECT_DIR=$(find source -name pubspec.yaml -printf '%h\n' | head -n 1)
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "Flutter project not found"
-            exit 1
+          PUBSPEC=$(find . -type f -name pubspec.yaml -path '*via_flutter_app*' -not -path '*/build/*' | head -n 1)
+          if [ -z "$PUBSPEC" ]; then
+            echo "pubspec.yaml not found under via_flutter_app"; find . -maxdepth 4 -type d | head -50; exit 1
           fi
-          echo "project_dir=$PROJECT_DIR" >> $GITHUB_OUTPUT
+          APP_DIR=$(dirname "$PUBSPEC")
+          echo "Flutter project: $APP_DIR"
+          echo "app_dir=$APP_DIR" >> "$GITHUB_OUTPUT"
 
-      - name: Setup Java
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Flutter
+      - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
-            
+      - name: Generate Android platform project
+        working-directory: ${{ steps.locate.outputs.app_dir }}
+        run: flutter create --platforms=android --project-name via_luxury_mobility --org com.via .
+
+      - name: Get packages
+        working-directory: ${{ steps.locate.outputs.app_dir }}
+        run: flutter pub get
+
       - name: Build APK
-        working-directory: ${{ steps.locate.outputs.project_dir }}
-        run: |
-          flutter clean
-          flutter pub get
-          flutter build apk --debug
+        working-directory: ${{ steps.locate.outputs.app_dir }}
+        run: flutter build apk --debug
 
       - name: Upload VIA APK
         uses: actions/upload-artifact@v4
         with:
           name: VIA-Android-Preview-APK
-          path: ${{ steps.locate.outputs.project_dir }}/build/app/outputs/flutter-apk/app-debug.apk
+          path: ${{ steps.locate.outputs.app_dir }}/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
